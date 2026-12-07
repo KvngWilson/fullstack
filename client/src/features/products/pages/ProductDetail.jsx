@@ -39,22 +39,7 @@ export default function ProductDetail() {
   const isLoading = useAppSelector(selectProductsLoading);
   const isCartLoading = useAppSelector(selectCartIsLoading);
   const error = useAppSelector(selectProductsError);
-  const displayProduct = useMemo(
-    () =>
-      product ||
-      (!isLoading
-        ? {
-            id: Number(id) || 1,
-            name: "Demo Product",
-            brand: "Demo",
-            description: "Demo product description.",
-            base_price: 49.99,
-            image_url: "https://via.placeholder.com/600x600?text=Demo+Product",
-            variants: [{ id: 1001, sku: "DEMO-1001" }],
-          }
-        : null),
-    [id, isLoading, product],
-  );
+  const displayProduct = product && String(product.id) === String(id) ? product : null;
 
   const defaultVariantId = useMemo(() => {
     if (!displayProduct?.variants?.length) return null;

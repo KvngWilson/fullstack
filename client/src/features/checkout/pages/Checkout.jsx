@@ -61,7 +61,7 @@ export default function Checkout() {
   const [selectedShippingRateId, setSelectedShippingRateId] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
-  const [selectedProcessor, setSelectedProcessor] = useState("stripe");
+  const [selectedProcessor, setSelectedProcessor] = useState("paystack");
 
   useEffect(() => {
     let isActive = true;
@@ -314,6 +314,7 @@ export default function Checkout() {
                 order_id: Number(createdOrder.id),
                 amount: Number(
                   createdOrder?.total_amount ??
+                    (createdOrder?.total_cents != null ? Number(createdOrder.total_cents) / 100 : undefined) ??
                     createdOrder?.net_amount ??
                     orderTotal ??
                     0,
@@ -330,7 +331,7 @@ export default function Checkout() {
                 paymentInit?.data?.authorization_url ||
                 "";
 
-              if (selectedProcessor === "stripe" && authorizationUrl) {
+              if (authorizationUrl) {
                 window.location.href = authorizationUrl;
                 return;
               }
@@ -355,7 +356,8 @@ export default function Checkout() {
               }
             }
           } catch {
-            // Non-blocking: keep checkout UX resilient if payment init is unavailable.
+            confirmationPaymentStatus = t("common.pending");
+            setPaymentStatus(confirmationPaymentStatus);
           }
 
           await dispatch(clearCartThunk());
@@ -539,7 +541,6 @@ export default function Checkout() {
                   {t("checkout.paymentProcessor")}
                 </p>
                 {[
-                  { value: "stripe", label: t("checkout.processorStripe") },
                   { value: "paystack", label: t("checkout.processorPaystack") },
                 ].map((option) => (
                   <label
@@ -575,35 +576,6 @@ export default function Checkout() {
                     ),
                   })}
                 </p>
-              )}
-
-              {!!savedCards.length && (
-                <div className="mt-6 space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
-                    Saved cards
-                  </p>
-                  {savedCards.map((card) => (
-                    <label
-                      key={card.id}
-                      className={`flex items-center gap-3 rounded-card border p-4 text-sm ${
-                        selectedCardId === String(card.id)
-                          ? "border-sky-300 bg-sky-50/80"
-                          : "border-slate-200/80 bg-white"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="paymentCard"
-                        value={card.id}
-                        checked={selectedCardId === String(card.id)}
-                        onChange={(e) => setSelectedCardId(e.target.value)}
-                      />
-                      <span>
-                        {card.card_brand} •••• {card.last_four}
-                      </span>
-                    </label>
-                  ))}
-                </div>
               )}
 
               <Button

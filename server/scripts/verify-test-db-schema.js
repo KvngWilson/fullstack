@@ -18,7 +18,7 @@ const REQUIRED_SCHEMA = {
     "deleted_at",
   ],
   tenants: ["slug"],
-  vendors: ["tenant_id", "store_name", "slug", "status"],
+  vendors: ["tenant_id", "store_name", "slug", "status", "payout_verified_at", "payout_provider_reference"],
   categories: ["tenant_id", "slug"],
   products: ["vendor_id", "tenant_id", "slug", "brand", "base_price"],
   product_variants: ["price_cents", "stock", "attributes"],
@@ -47,6 +47,8 @@ const REQUIRED_SCHEMA = {
   order_currency_snapshots: ["order_id", "customer_currency", "base_currency", "exchange_rate", "customer_total_cents", "base_total_cents"],
   exchange_rate_sync_log: ["sync_time", "status", "provider"],
   security_audit_log: ["event_type", "actor_id", "metadata"],
+  payment_initiation_guards: ["order_id", "created_at"],
+  payment_webhook_inbox: ["event_key", "provider", "event_type", "payload", "processed_at"],
   schema_migrations: ["version", "name"],
 };
 
@@ -58,7 +60,11 @@ const REQUIRED_MIGRATIONS = [
   "029_financial_support_tables",
   "030_new_features_support",
   "031_vendor_onboarding_step_payloads",
+  "032_employee_onboarding",
   "033_auth_support_tables",
+  "034_vendor_payout_privacy",
+  "035_payment_initiation_guard",
+  "036_payment_webhook_inbox",
 ];
 
 function alignDatabaseEnv() {

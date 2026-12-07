@@ -9,7 +9,7 @@
  * - Log all shipment API interactions
  */
 
-const easyship = require('@api/easyship');
+const easyship = require('./easyshipClient');
 const logger = require('../../shared/utils/logger');
 const CircuitBreaker = require('../resilience/CircuitBreaker');
 const RateLimiter = require('../resilience/RateLimiter');
@@ -30,10 +30,6 @@ class EasyshipShipmentGateway {
       successThreshold: Number(process.env.EASYSHIP_CIRCUIT_SUCCESS_THRESHOLD) || 2,
       timeout: Number(process.env.EASYSHIP_CIRCUIT_TIMEOUT_MS) || 60000,
     });
-    
-    if (this.defaultApiKey) {
-      easyship.auth(this.defaultApiKey);
-    }
   }
 
   /**
@@ -56,11 +52,6 @@ class EasyshipShipmentGateway {
     } = params;
 
     try {
-      // Support vendor-specific API keys
-      if (apiKey && apiKey !== this.defaultApiKey) {
-        easyship.auth(apiKey);
-      }
-
       logger.debug('Creating shipment with Easyship', {
         orderId,
         vendorId,
@@ -80,7 +71,7 @@ class EasyshipShipmentGateway {
         () =>
           this.circuitBreaker.execute(async () => {
             await this.rateLimiter.acquireToken();
-            return easyship.shipments(shipmentData);
+            return easyship.shipments(shipmentData, apiKey || this.defaultApiKey);
           }),
       );
 
@@ -104,11 +95,6 @@ class EasyshipShipmentGateway {
       });
 
       throw this._mapError(error);
-    } finally {
-      // Reset to default API key if it was overridden
-      if (apiKey && apiKey !== this.defaultApiKey && this.defaultApiKey) {
-        easyship.auth(this.defaultApiKey);
-      }
     }
   }
 
@@ -207,9 +193,6 @@ class EasyshipShipmentGateway {
    */
   async getShipment(shipmentId, apiKey = null) {
     try {
-      if (apiKey && apiKey !== this.defaultApiKey) {
-        easyship.auth(apiKey);
-      }
 
       const response = await withChildSpan(
         'external.easyship.shipment_id',
@@ -223,7 +206,7 @@ class EasyshipShipmentGateway {
         () =>
           this.circuitBreaker.execute(async () => {
             await this.rateLimiter.acquireToken();
-            return easyship.shipment_id(shipmentId);
+            return easyship.shipment_id(shipmentId, apiKey || this.defaultApiKey);
           }),
       );
       return this._normalizeShipmentResponse(response.data || response);
@@ -233,10 +216,6 @@ class EasyshipShipmentGateway {
         error: error.message,
       });
       throw this._mapError(error);
-    } finally {
-      if (apiKey && apiKey !== this.defaultApiKey && this.defaultApiKey) {
-        easyship.auth(this.defaultApiKey);
-      }
     }
   }
 
@@ -274,7 +253,7 @@ class EasyshipShipmentGateway {
             return easyship.rates_request({
               destination_address: { country_alpha2: 'US' },
               parcels: [{ items: [] }],
-            });
+            }, this.defaultApiKey);
           }),
       );
 

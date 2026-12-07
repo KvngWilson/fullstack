@@ -122,14 +122,7 @@ router.delete(
 
 // Saved cards routes (private, sensitive user data)
 router.get("/cards", ...protect(), privateData, getSavedCards);
-router.post(
-  "/cards",
-  ...protect(),
-  privateData,
-  normalizeSavedCardPayload,
-  ...bodyValidator(validateAddSavedCard),
-  addSavedCard,
-);
+router.post("/cards", ...protect(), privateData, (req,res) => res.status(503).json({ error: "Provider-tokenized card enrollment is not enabled" }));
 router.patch(
   "/cards/:cardId",
   ...protect(),

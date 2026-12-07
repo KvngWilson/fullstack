@@ -14,7 +14,7 @@ const {
   lastModifiedSupport,
 } = require("../api/middleware/cache-headers");
 const { payment } = require("../api/controllers/v1/payments");
-const { handleStripeWebhook } = payment;
+const { handleStripeWebhook, handleWebhook } = payment;
 const { applySessionMiddleware } = require("../config/session");
 const { getSecurityMiddleware, getCorsOptions } = require("../config/security");
 const { requestLoggerMiddleware } = require("../shared/utils/logger");
@@ -63,6 +63,7 @@ function registerCoreMiddleware(app) {
     express.raw({ type: "application/json" }),
     handleStripeWebhook,
   );
+  app.post("/api/v1/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }), handleWebhook);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());
@@ -108,7 +109,7 @@ function registerRoutes(app) {
 
   // CSRF protection middleware for all API state-changing requests
   // Disabled during tests to allow integration tests to run
-  if (process.env.NODE_ENV !== "test") {
+  if (process.env.NODE_ENV !== "test" || process.env.ENFORCE_TEST_CSRF === "true") {
     app.use("/api/v1", csrfProtection());
   }
 

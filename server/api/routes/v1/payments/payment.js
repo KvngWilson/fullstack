@@ -16,31 +16,31 @@ const {
   getRefundById,
   listUserPayments,
   handlePaymentCallback,
-  handleWebhook,
 } = payment;
 
 // Public routes (callback and webhook) - must be declared before dynamic :paymentId route
 router.get("/callback", handlePaymentCallback);
-router.post("/webhook", handleWebhook);
+// Provider webhook is mounted before CSRF in src/app.js.
 
 // Protected routes (require authentication)
 router.post(
   "/",
   ...protect(),
-  idempotency(),
+  (req,res,next) => process.env.NODE_ENV === "production" && process.env.ENABLE_LIVE_PAYMENT_INITIATION !== "true" ? res.status(503).json({ error: "Live payment initiation disabled" }) : next(),
+  idempotency({ required: true }),
   ...body(validateCreatePayment),
   createPayment,
 );
 router.post(
   "/refunds",
   ...protect(),
-  idempotency(),
+  idempotency({ required: true }),
   ...body(validateCreateRefund),
   createRefund,
 );
 router.get("/", ...protect(), listUserPayments);
 router.get("/refunds/:refundId", ...protect(), getRefundById);
-router.post("/refunds/:refundId/process", ...admin(), processRefund);
+router.post("/refunds/:refundId/process", ...admin(), idempotency({ required: true }), processRefund);
 router.post("/refunds/:refundId/reject", ...admin(), rejectRefund);
 router.get("/verify/:reference", ...protect(), verifyPaymentStatus);
 router.get("/:paymentId", ...protect(), getPaymentById);

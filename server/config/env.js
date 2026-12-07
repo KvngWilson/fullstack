@@ -23,6 +23,10 @@ function validateProductionSecrets() {
     requireSecret('JWT_SECRET');
     requireSecret('SESSION_SECRET');
     requireSecret('REDIS_PASSWORD');
+    requireSecret('DB_PASSWORD');
+    if (process.env.JWT_SECRET === process.env.SESSION_SECRET) throw new EnvValidationError('JWT and session secrets must differ');
+    const known = new Set(['0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef','abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789']);
+    if (known.has(process.env.JWT_SECRET) || known.has(process.env.SESSION_SECRET)) throw new EnvValidationError('Development secrets are not allowed in production');
   }
 }
 

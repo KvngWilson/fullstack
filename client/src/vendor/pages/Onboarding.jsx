@@ -66,11 +66,7 @@ function initialFormFromProfile(profile) {
       supportEmail: payloads.branding?.supportEmail || profile?.email || "",
       launchGoal: payloads.branding?.launchGoal || "",
     },
-    payment: {
-      accountHolderName: payloads.payment?.accountHolderName || "",
-      accountNumber: "",
-      routingNumber: payloads.payment?.routingNumber || "",
-    },
+    payment: {},
     shipping: {
       shippingRegions: payloads.shipping?.shippingRegions || "",
       handlingTimeDays: payloads.shipping?.handlingTimeDays || "2",
@@ -437,33 +433,10 @@ export default function VendorOnboarding() {
                   Payout setup
                 </h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  Add the account details we should use for marketplace payouts.
+                  Complete payout setup directly with the payment provider. An administrator must verify your provider account before you can continue. Do not enter bank details here.
                 </p>
               </div>
-              <FormField label="Account holder name" required>
-                <Input
-                  name="accountHolderName"
-                  value={form.payment.accountHolderName}
-                  onChange={(event) => handleFieldChange("payment", event)}
-                />
-              </FormField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Account number" required>
-                  <Input
-                    name="accountNumber"
-                    value={form.payment.accountNumber}
-                    onChange={(event) => handleFieldChange("payment", event)}
-                    placeholder="Enter full account number"
-                  />
-                </FormField>
-                <FormField label="Routing number" required>
-                  <Input
-                    name="routingNumber"
-                    value={form.payment.routingNumber}
-                    onChange={(event) => handleFieldChange("payment", event)}
-                  />
-                </FormField>
-              </div>
+              <p role="status">{profile?.payout_verified ? "Payout reference verified. You can save this step." : "Awaiting payout verification."}</p>
             </div>
           ) : null}
 

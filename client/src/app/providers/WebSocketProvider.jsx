@@ -12,25 +12,8 @@ import { notifyError, notifyInfo } from "@/utils/toast";
 const WebSocketContext = createContext(null);
 const SOCKET_URL = (import.meta.env.VITE_WS_URL || import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
 const SOCKET_PATH = "/socket.io/";
-const GUEST_ID_KEY = "websocket.guest.id";
 
-function getOrCreateGuestId() {
-  if (typeof window === "undefined") {
-    return "guest";
-  }
 
-  const stored = window.localStorage.getItem(GUEST_ID_KEY);
-  if (stored) {
-    return stored;
-  }
-
-  const guestId =
-    window.crypto?.randomUUID?.() ||
-    `guest-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
-  window.localStorage.setItem(GUEST_ID_KEY, guestId);
-  return guestId;
-}
 
 function isAdminRole(role) {
   return ADMIN_ROLES.includes(role);
@@ -131,7 +114,7 @@ export function WebSocketProvider({ children }) {
   );
 
   useEffect(() => {
-    if (!isHydrated) {
+    if (!isHydrated || !isAuthenticated) {
       return undefined;
     }
 
@@ -140,7 +123,6 @@ export function WebSocketProvider({ children }) {
       transports: ["websocket", "polling"],
       withCredentials: true,
       autoConnect: false,
-      ...(isAuthenticated ? {} : { auth: { guestId: getOrCreateGuestId() } }),
     });
 
     socketRef.current = socket;

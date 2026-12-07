@@ -9,7 +9,7 @@
  * - API error handling
  */
 
-jest.mock('@api/easyship', () => ({
+jest.mock('../../../infrastructure/shipping/easyshipClient', () => ({
   auth: jest.fn(),
   rates_request: jest.fn(),
 }));

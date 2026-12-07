@@ -24,7 +24,7 @@ const normalizePayment = (response) => response?.data || response || null;
 
 export const paymentsApi = {
   createPayment: async (payload) => {
-    const response = await apiClient.post('/payments', payload);
+    const response = await apiClient.post('/payments', payload, { headers: { 'Idempotency-Key': `order-${payload.orderId ?? payload.order_id}` } });
     return normalizePayment(response);
   },
   listPayments: async ({ page = 1, pageSize = 20, orderId } = {}) => {
