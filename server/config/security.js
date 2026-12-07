@@ -89,6 +89,7 @@ function getCorsOptions() {
       'X-Currency',
       'Accept-Language',
       'X-Guest-Token',
+      'Idempotency-Key',
     ],
     exposedHeaders: ['X-Correlation-ID', 'X-Response-Time'],
     preflightContinue: false,

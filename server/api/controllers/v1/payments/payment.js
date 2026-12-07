@@ -21,16 +21,16 @@ function toErrorOptions(message, status = 500, details) {
  * Enqueue a webhook job via Bull instead of processing it synchronously.
  * Falls back to immediate processing if the job queue is not available.
  */
-async function enqueueWebhookJob(provider, event, data) {
+async function enqueueWebhookJob(provider, event, data, providerEventId) {
+  const inbox = require('../../../../infrastructure/jobs/handlers/paymentInbox');
+  const eventKey = await inbox.record(provider,event,data,providerEventId);
+  if (!eventKey) return false;
   const runtime = getJobQueuesRuntime();
   if (runtime?.webhookJobQueue) {
-    await runtime.webhookJobQueue.addWebhookJob(provider, event, data);
+    await runtime.webhookJobQueue.addWebhookJob(provider, event, { eventKey }, { jobId: `payment-inbox:${eventKey}`, attempts: 8, backoff: { type: 'exponential', delay: 2000 }, removeOnFail: false });
     return true;
   }
-  // Queue not available — process synchronously as fallback
-  logger.warn("Webhook queue unavailable; processing synchronously", { provider, event });
-  const paymentService = new PaymentService();
-  await paymentService.handleWebhook(event, data, provider);
+  await inbox.processRecorded(eventKey, (p,e,d) => new PaymentService().handleWebhook(e,d,p));
   return false;
 }
 
@@ -232,8 +232,8 @@ exports.handlePaymentCallback = async (req, res) => {
 exports.handleWebhook = async (req, res) => {
   try {
     const signature = req.headers["x-paystack-signature"];
-    const payload = req.body || {};
-    const rawPayload = req.rawBody || payload;
+    const rawPayload = req.body;
+    if (!Buffer.isBuffer(rawPayload)) return res.status(400).json({ error: "Raw webhook body required" });
 
     if (!signature) {
       logger.warn("Paystack webhook missing signature header");
@@ -245,7 +245,8 @@ exports.handleWebhook = async (req, res) => {
       return errorResponse(res, toErrorOptions("Invalid signature", 401));
     }
 
-    const { event, data = {} } = payload;
+    const { event, data = {} } = JSON.parse(rawPayload.toString("utf8"));
+    if (typeof event !== "string") return res.status(400).json({ error: "Invalid event" });
 
     // Enqueue for async processing — ack immediately so Paystack doesn't retry
     await enqueueWebhookJob("paystack", event, data);
@@ -268,14 +269,15 @@ exports.handleStripeWebhook = async (req, res) => {
     }
 
     // Validate signature first — reject bad payloads before enqueuing
-    const event = StripeService.validateStripeWebhook(req.body, signature);
+    let event;
+    try { event = StripeService.validateStripeWebhook(req.body, signature); } catch { return res.status(400).send("Invalid signature"); }
 
     // Enqueue for async processing — ack immediately so Stripe doesn't retry
-    await enqueueWebhookJob("stripe", event.type, event.data);
+    await enqueueWebhookJob("stripe", event.type, event.data, event.id);
 
     return res.status(200).json({ received: true });
   } catch (error) {
     logger.error("Stripe webhook error", { error });
-    return res.status(400).send(`Webhook Error: ${error.message}`);
+    return res.status(503).send("Webhook processing unavailable");
   }
 };

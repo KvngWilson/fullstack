@@ -1,18 +1,18 @@
 # Multi-stage Dockerfile for Node.js API Server
 
 # Stage 1: Dependencies
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 
 WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
 
-RUN npm ci && \
+RUN npm ci --omit=dev && \
     npm cache clean --force
 
 # Stage 2: Build/Runtime
-FROM node:20-alpine AS runtime
+FROM node:22-alpine AS runtime
 
 WORKDIR /app
 

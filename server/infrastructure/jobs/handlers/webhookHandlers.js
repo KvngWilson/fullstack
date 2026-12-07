@@ -25,7 +25,8 @@ function createWebhookHandlers() {
     async handle(event, data) {
       logger.info('Processing queued Stripe webhook', { event });
       const svc = getPaymentService();
-      await svc.handleWebhook(event, data, 'stripe');
+      if (data.eventKey) await require('./paymentInbox').processRecorded(data.eventKey, (p,e,d) => svc.handleWebhook(e,d,p));
+      else await svc.handleWebhook(event, data, 'stripe');
       return { provider: 'stripe', event };
     },
   };
@@ -34,7 +35,8 @@ function createWebhookHandlers() {
     async handle(event, data) {
       logger.info('Processing queued Paystack webhook', { event });
       const svc = getPaymentService();
-      await svc.handleWebhook(event, data, 'paystack');
+      if (data.eventKey) await require('./paymentInbox').processRecorded(data.eventKey, (p,e,d) => svc.handleWebhook(e,d,p));
+      else await svc.handleWebhook(event, data, 'paystack');
       return { provider: 'paystack', event };
     },
   };

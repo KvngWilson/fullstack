@@ -8,5 +8,6 @@ const vendorApplicationRoutes = require("./vendor-application");
  * Vendor applications, profiles, and management
  */
 router.use("/", vendorApplicationRoutes);
+router.use("/", require("./operations"));
 
 module.exports = router;

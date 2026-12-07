@@ -85,15 +85,11 @@ class WebSocketManager {
             throw new Error("Invalid token");
           }
 
-          socket.userId = Number(payload.id);
+          const user = await this._getActiveUser(String(payload.id));
+          if (!user) throw new Error('Inactive account');
+          socket.userId = String(user.id);
           socket.isGuest = false;
-          return next();
-        }
-
-        const guestId = socket.handshake.auth?.guestId;
-        if (guestId) {
-          socket.userId = guestId;
-          socket.isGuest = true;
+          socket.accessToken = token;
           return next();
         }
 
@@ -135,28 +131,35 @@ class WebSocketManager {
       }
 
       // Handle order tracking subscription
-      socket.on("subscribe:order", (orderId, callback) => {
-        socket.join(`order:${orderId}`);
-        logger.debug("User subscribed to order updates", {
-          orderId,
-          userId: socket.userId,
-        });
-        callback({ success: true });
+      socket.on("subscribe:order", async (orderId, callback) => {
+        const reply = typeof callback === 'function' ? callback : () => {};
+        try {
+          if (!await this._canSubscribeOrder(socket, orderId)) return reply({ error: 'Unauthorized' });
+          await socket.join(`order:${orderId}`);
+          reply({ success: true });
+        } catch { reply({ error: 'Unauthorized' }); }
       });
-
       socket.on("unsubscribe:order", (orderId, callback) => {
-        socket.leave(`order:${orderId}`);
-        callback({ success: true });
+        if (typeof orderId === 'string' || typeof orderId === 'number') socket.leave(`order:${orderId}`);
+        if (typeof callback === 'function') callback({ success: true });
       });
-
-      // Handle admin dashboard subscription
-      socket.on("subscribe:admin-dashboard", (callback) => {
-        if (socket.isGuest) {
-          return callback({ error: "Unauthorized" });
-        }
-        socket.join("admin:dashboard");
-        callback({ success: true });
+      socket.on("subscribe:admin-dashboard", async (callback) => {
+        const reply = typeof callback === 'function' ? callback : () => {};
+        try {
+          const user = await this._currentUser(socket);
+          if (user?.role !== 'admin') return reply({ error: 'Unauthorized' });
+          await socket.join('admin:dashboard');
+          reply({ success: true });
+        } catch { reply({ error: 'Unauthorized' }); }
       });
+      // Expire subscriptions after account/token changes; bounded revalidation.
+      const timer = setInterval(async () => {
+        try { if (!await this._currentUser(socket)) socket.disconnect(true);
+          else if (socket.rooms.has('admin:dashboard') && (await this._currentUser(socket))?.role !== 'admin') socket.leave('admin:dashboard');
+        } catch { socket.disconnect(true); }
+      }, 30000);
+      timer.unref?.();
+      socket.once('disconnect', () => clearInterval(timer));
 
       // Handle disconnection
       socket.on("disconnect", () => {
@@ -185,6 +188,23 @@ class WebSocketManager {
         logger.error("WebSocket error", { socketId: socket.id, error });
       });
     });
+  }
+
+  async _getActiveUser(id) {
+    if (!this.dbPool || !/^[1-9]\d{0,18}$/.test(id)) return null;
+    const { rows } = await this.dbPool.query('SELECT id, role FROM users WHERE id = $1 AND is_active AND deleted_at IS NULL', [id]);
+    return rows[0] || null;
+  }
+  async _currentUser(socket) {
+    if (!socket.accessToken || socket.isGuest) return null;
+    const payload = await verifyToken(socket.accessToken);
+    if (!payload || String(payload.id) !== socket.userId) return null;
+    return this._getActiveUser(socket.userId);
+  }
+  async _canSubscribeOrder(socket, orderId) {
+    if (!/^[1-9]\d{0,18}$/.test(String(orderId)) || !await this._currentUser(socket)) return false;
+    const result = await this.dbPool.query('SELECT 1 FROM orders WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [String(orderId), socket.userId]);
+    return result.rows.length === 1;
   }
 
   _extractCookieValue(cookieHeader, name) {
@@ -334,7 +354,7 @@ class WebSocketManager {
    * Check if user is connected
    */
   isUserConnected(userId) {
-    return this.authenticatedUsers.has(userId);
+    return this.authenticatedUsers.has(String(userId));
   }
 
   /**

@@ -23,13 +23,14 @@
     "migrate": "node scripts/migrate.js pending",
     "migrate:initial": "node scripts/migrate.js initial",
     "migrate:rollback": "node scripts/migrate.js rollback",
-    "migrate:audit": "node scripts/migrate.js audit"
+    "migrate:audit": "node scripts/migrate.js audit",
+    "test:regression": "node --test verification/regression.test.cjs",
+    "webhooks:replay": "node scripts/replay-payment-inbox.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@api/easyship": "file:.api/apis/easyship",
     "@paystack/paystack-sdk": "^1.0.1",
     "@socket.io/redis-adapter": "^8.3.0",
     "amqplib": "^0.10.9",

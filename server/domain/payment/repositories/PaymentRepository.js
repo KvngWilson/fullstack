@@ -10,8 +10,8 @@ class PaymentRepository {
    */
   async getOrderForPayment(orderId, userId) {
     const result = await pool.query(
-      `SELECT id, user_id, status, total FROM orders WHERE id = $1`,
-      [orderId]
+      `SELECT id, user_id, status, total_cents, currency FROM orders WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+      [orderId, userId]
     );
 
     if (!result.rows.length) {
@@ -19,7 +19,7 @@ class PaymentRepository {
     }
 
     const order = result.rows[0];
-    if (Number(order.user_id) !== Number(userId)) {
+    if (String(order.user_id) !== String(userId)) {
       throw new Error("Unauthorized: Order does not belong to user");
     }
 
@@ -41,12 +41,12 @@ class PaymentRepository {
   /**
    * Create a new payment record
    */
-  async createPayment(orderId, stripePaymentId, amount, status = "pending") {
+  async createPayment(orderId, stripePaymentId, amount, status = "pending", processor = null, currency = "USD") {
     const result = await pool.query(
-      `INSERT INTO payments (order_id, stripe_payment_id, amount, status, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, NOW(), NOW())
+      `INSERT INTO payments (order_id, stripe_payment_id, amount_cents, status, processor, currency, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
        RETURNING *`,
-      [orderId, stripePaymentId, amount, status]
+      [orderId, stripePaymentId, Math.round(amount * 100), status, processor, currency]
     );
 
     return result.rows[0];
@@ -57,7 +57,7 @@ class PaymentRepository {
    */
   async getPaymentById(paymentId, userId) {
     const result = await pool.query(
-      `SELECT p.*, o.user_id
+      `SELECT p.*, p.amount_cents / 100.0 AS amount, o.user_id
        FROM payments p
        JOIN orders o ON p.order_id = o.id
        WHERE p.id = $1`,
@@ -95,7 +95,7 @@ class PaymentRepository {
     const result = await pool.query(
       `UPDATE payments
        SET status = $1, updated_at = NOW()
-       WHERE stripe_payment_id = $2
+       WHERE stripe_payment_id = $2 AND status NOT IN ('succeeded','success','refunded')
        RETURNING *`,
       [status, reference]
     );
@@ -212,7 +212,7 @@ class PaymentRepository {
    */
   async canRefundPayment(paymentId) {
     const payment = await pool.query(
-      `SELECT status, amount FROM payments WHERE id = $1`,
+      `SELECT status, amount_cents / 100.0 AS amount FROM payments WHERE id = $1`,
       [paymentId]
     );
 

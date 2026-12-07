@@ -8,7 +8,7 @@ export const profileApi = {
     return unwrapApiResponse(response);
   },
   updateProfile: async (data) => {
-    const response = await apiClient.put('/identity/profile', data);
+    const response = await apiClient.patch('/identity/profile', data);
     return unwrapApiResponse(response);
   },
   changePassword: async (payload) => {

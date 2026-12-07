@@ -123,6 +123,7 @@ class AuthTokenManager {
    */
   async isTokenBlacklisted(token) {
     if (!this.canUseRedis()) {
+      if (process.env.NODE_ENV === "production") throw new Error("Token revocation store unavailable");
       return false;
     }
 
@@ -149,7 +150,7 @@ class AuthTokenManager {
       return isBlacklisted === 1;
     } catch (error) {
       logger.error('Failed to check token blacklist', { error: error.message });
-      // On error, assume NOT blacklisted (fail-open for availability)
+      if (process.env.NODE_ENV === "production") throw error;
       return false;
     }
   }

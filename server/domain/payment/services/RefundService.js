@@ -159,41 +159,7 @@ class RefundService extends BaseService {
       };
     }
 
-    const refund = await this.getRefundById(refundId, userId);
-
-    if (refund.status !== "pending") {
-      throw {
-        status: 400,
-        message: `Refund cannot be processed. Current status: ${refund.status}`,
-      };
-    }
-
-    // Update refund status
-    const updatedRefund = await this.repository.updateRefundStatus(
-      refundId,
-      "completed"
-    );
-
-    logger.info("Refund processed", {
-      refundId,
-      amount: updatedRefund.amount,
-      userId,
-    });
-
-    if (employeeId) {
-      await this.auditLog(employeeId, "payment:refund", "refund", updatedRefund.id, {
-        paymentId: updatedRefund.payment_id,
-        status: "completed",
-      });
-    }
-
-    return {
-      refund_id: updatedRefund.id,
-      payment_id: updatedRefund.payment_id,
-      amount: updatedRefund.amount,
-      status: updatedRefund.status,
-      processed_at: updatedRefund.updated_at,
-    };
+    throw { status: 503, message: 'Provider refund execution is not enabled; reconcile externally before recording a refund' };
   }
 
   /**

@@ -298,10 +298,11 @@ function validateWebhookSignature(signature, payload) {
     // Calculate HMAC SHA512
     const hash = crypto
       .createHmac("sha512", secret)
-      .update(JSON.stringify(payload))
+      .update(Buffer.isBuffer(payload) ? payload : JSON.stringify(payload))
       .digest("hex");
 
-    return hash === signature;
+    return typeof signature === "string" && /^[a-f0-9]{128}$/i.test(signature) &&
+      crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(signature, "hex"));
   } catch (error) {
     logger.error("Webhook signature validation error", {
       error: error.message,

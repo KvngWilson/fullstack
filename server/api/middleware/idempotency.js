@@ -25,10 +25,9 @@ function hashRequestBody(body) {
  * - No header present: pass through (unless `required` is set).
  * - Same key, different request body: 422.
  * - Same key while original is still processing: 409.
- * - 5xx responses (and responses that never produce JSON) release the key so
- *   the client can retry.
- * - Unexpected storage failures fail open: the request proceeds without
- *   idempotency protection rather than blocking checkout.
+ * - Required financial keys never expire; ambiguous outcomes retain the key.
+ * - Required operations fail closed on storage errors. Optional operations
+ *   retain their legacy retry/expiry behavior.
  *
  * @param {Object} [options]
  * @param {boolean} [options.required=false] - Reject requests missing the header
@@ -59,10 +58,11 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
     const scope = req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}`;
     const endpoint = `${req.method}:${req.baseUrl}${req.path}`;
     const requestHash = hashRequestBody(req.body);
+    const unavailable = () => res.status(503).json({ error: "Idempotency protection unavailable; retry with the same key" });
 
     try {
       // Purge an expired record so its key can be reused
-      await pool.query(
+      if (!required) await pool.query(
         `DELETE FROM idempotency_keys
          WHERE idempotency_key = $1 AND scope = $2 AND endpoint = $3
            AND expires_at <= now()`,
@@ -71,10 +71,10 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
 
       const inserted = await pool.query(
         `INSERT INTO idempotency_keys (idempotency_key, scope, endpoint, request_hash, expires_at)
-         VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5))
+         VALUES ($1, $2, $3, $4, CASE WHEN $6 THEN 'infinity'::timestamptz ELSE now() + make_interval(hours => $5) END)
          ON CONFLICT (idempotency_key, scope, endpoint) DO NOTHING
          RETURNING id`,
-        [key, scope, endpoint, requestHash, ttlHours],
+        [key, scope, endpoint, requestHash, ttlHours, required],
       );
 
       if (inserted.rows.length === 0) {
@@ -88,7 +88,7 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
 
         if (!record) {
           // Deleted between our INSERT and SELECT (expiry race) — proceed unprotected
-          return next();
+          return required ? unavailable() : next();
         }
 
         if (record.request_hash !== requestHash) {
@@ -117,6 +117,7 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
         persisted = true;
         const statusCode = res.statusCode;
 
+        if (required && statusCode >= 500) return originalJson(payload);
         const persist =
           statusCode >= 500
             ? pool.query(
@@ -146,7 +147,7 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
       // If the response ends without JSON (crash, res.send, connection drop),
       // release the key so the client can retry instead of hitting 409s.
       res.on("finish", () => {
-        if (persisted) return;
+        if (persisted || required) return;
         pool
           .query(
             `DELETE FROM idempotency_keys
@@ -166,12 +167,12 @@ function idempotency({ required = false, ttlHours = 24 } = {}) {
 
       return next();
     } catch (error) {
-      logger.error("Idempotency middleware failure, proceeding without protection", {
+      logger.error("Idempotency middleware storage failure", {
         key,
         endpoint,
         error: error.message,
       });
-      return next();
+      return required ? unavailable() : next();
     }
   };
 }

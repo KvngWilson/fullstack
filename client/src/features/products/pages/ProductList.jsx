@@ -37,27 +37,7 @@ export default function ProductList() {
 
   const category = searchParams.get("category");
   const query = searchParams.get("q");
-  const fallbackProducts = [
-    {
-      id: 1,
-      name: "Demo Product",
-      brand: "Demo",
-      base_price: 49.99,
-      image_url: "https://via.placeholder.com/300x300?text=Demo+Product",
-      variant_id: 1001,
-      variants: [{ id: 1001 }],
-    },
-    {
-      id: 2,
-      name: "Demo Product 2",
-      brand: "Demo",
-      base_price: 79.99,
-      image_url: "https://via.placeholder.com/300x300?text=Demo+Product+2",
-      variant_id: 1002,
-      variants: [{ id: 1002 }],
-    },
-  ];
-  const displayProducts = products.length ? products : fallbackProducts;
+  const displayProducts = products;
 
   const loadProducts = useCallback(() => {
     if (query) {
