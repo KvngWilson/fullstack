@@ -68,6 +68,12 @@ class PaymentService extends BaseService {
       };
     }
 
+    if (!Number.isSafeInteger(Number(order.total_cents)) || Math.round(amount * 100) !== Number(order.total_cents) || String(currency).toUpperCase() !== String(order.currency).trim().toUpperCase()) {
+      throw { status: 400, message: "Payment amount or currency does not match order" };
+    }
+
+    if (order.status !== "pending") throw { status: 409, message: "Order is not payable" };
+
     // Check if order is already paid
     const alreadyPaid = await this.repository.isOrderAlreadyPaid(orderId);
     if (alreadyPaid) {
@@ -116,6 +122,8 @@ class PaymentService extends BaseService {
       orderId,
     });
 
+    const guard = await pool.query('INSERT INTO payment_initiation_guards(order_id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING order_id', [orderId]);
+    if (!guard.rowCount) throw { status: 409, message: 'Payment already initiated; reconcile before retrying' };
     // Initialize payment with provider
     let paymentResult;
     if (processor === "stripe") {
@@ -153,9 +161,9 @@ class PaymentService extends BaseService {
     // Create payment record in database
     const paymentRecord = await this.repository.createPayment(
       orderId,
-      paymentResult.data.reference || reference,
+      paymentResult.data.reference || paymentResult.data.id || reference,
       amount,
-      "pending"
+      "pending", processor, currency
     );
 
     const initiatedEvent = new PaymentInitiated({
@@ -177,7 +185,7 @@ class PaymentService extends BaseService {
         () => eventDispatcher.publish(initiatedEvent),
         {
           operation: 'publishPaymentInitiatedEvent',
-          id: payment.id,
+          id: paymentRecord.id,
           severity: 'warn'
         }
       )
@@ -197,7 +205,7 @@ class PaymentService extends BaseService {
       payment_id: paymentRecord.id,
       authorization_url: paymentResult.data.authorization_url,
       access_code: paymentResult.data.access_code,
-      reference: paymentResult.data.reference,
+      reference: paymentResult.data.reference || paymentResult.data.id,
       amount,
       currency,
       processor,
@@ -234,7 +242,7 @@ class PaymentService extends BaseService {
     }
 
     // Verify with payment provider
-    const processor = reference?.startsWith("STR") ? "stripe" : "paystack";
+    const processor = payment.processor || (reference?.startsWith("pi_") ? "stripe" : "paystack");
     let verificationResult;
     if (processor === "stripe") {
       verificationResult = await StripeService.verifyPaymentIntent(reference);
@@ -247,7 +255,7 @@ class PaymentService extends BaseService {
         paymentId: payment.id,
         orderId: payment.order_id,
         userId,
-        amount: payment.amount,
+        amount: Number(payment.amount_cents) / 100,
         reason: verificationResult.message || "verification_failed",
       });
 
@@ -273,29 +281,13 @@ class PaymentService extends BaseService {
       };
     }
 
-    // Update payment status in database
-    const updatedPayment = await this.repository.updatePaymentStatus(
-      reference,
-      "succeeded"
-    );
-
-    if (!updatedPayment) {
-      throw {
-        status: 500,
-        message: "Failed to update payment status",
-      };
-    }
-
-    // Process order as paid (update order status, apply inventory, send emails)
-    await withTransaction(pool, async (client) => {
-      await processSuccessfulOrderPayment(client, updatedPayment.order_id);
-    });
+    const updatedPayment = await this._settleVerifiedPayment(reference, processor, Math.round(verificationResult.data.amount * 100), verificationResult.data.currency);
 
     const successEvent = new PaymentSucceeded({
       paymentId: updatedPayment.id,
       orderId: updatedPayment.order_id,
       userId,
-      amount: updatedPayment.amount,
+      amount: Number(updatedPayment.amount_cents) / 100,
       currency: updatedPayment.currency || "USD",
       transactionId: updatedPayment.stripe_payment_id,
     });
@@ -310,7 +302,7 @@ class PaymentService extends BaseService {
         () => eventDispatcher.publish(successEvent),
         {
           operation: 'publishPaymentSucceededEvent',
-          id: payment.id,
+          id: updatedPayment.id,
           severity: 'warn'
         }
       )
@@ -328,7 +320,7 @@ class PaymentService extends BaseService {
       payment_id: updatedPayment.id,
       order_id: updatedPayment.order_id,
       reference: updatedPayment.stripe_payment_id,
-      amount: updatedPayment.amount,
+      amount: Number(updatedPayment.amount_cents) / 100,
       status: updatedPayment.status,
       verified: true,
       verified_at: new Date(),
@@ -403,33 +395,24 @@ class PaymentService extends BaseService {
       };
     }
 
-    // Process in transaction
-    let orderId;
-    await withTransaction(pool, async (client) => {
-      const paymentResult = await client.query(
-        `UPDATE payments
-         SET status = $1, updated_at = NOW()
-         WHERE stripe_payment_id = $2
-         RETURNING order_id`,
-        ["succeeded", reference]
-      );
+    const payment = await this._settleVerifiedPayment(reference, processor, Math.round(verificationResult.data.amount * 100), verificationResult.data.currency);
+    return { orderId: payment.order_id, status: 'success', processor };
+  }
 
-      if (!paymentResult.rows.length) {
-        throw {
-          status: 404,
-          message: "Payment not found",
-        };
-      }
-
-      orderId = paymentResult.rows[0].order_id;
-      await processSuccessfulOrderPayment(client, orderId);
+  async _settleVerifiedPayment(reference, processor, amountCents, currency) {
+    if (!reference || !Number.isSafeInteger(amountCents) || amountCents <= 0 || !currency) throw new Error('Invalid provider payment outcome');
+    return withTransaction(pool, async client => {
+      const { rows } = await client.query(`SELECT * FROM payments WHERE stripe_payment_id=$1 FOR UPDATE`, [reference]);
+      const payment = rows[0];
+      if (!payment || payment.processor !== processor || Number(payment.amount_cents) !== amountCents || String(payment.currency).toUpperCase() !== String(currency).toUpperCase()) throw new Error('Payment requires reconciliation');
+      if (payment.status === 'refunded') throw new Error('Refunded payment cannot settle');
+      if (['succeeded','success'].includes(payment.status)) return payment;
+      const orderState = await client.query('SELECT payment_status FROM orders WHERE id=$1 FOR UPDATE',[payment.order_id]);
+      if (['succeeded','success'].includes(orderState.rows[0]?.payment_status)) throw new Error('Duplicate payment requires reconciliation');
+      await processSuccessfulOrderPayment(client,payment.order_id);
+      const updated = await client.query(`UPDATE payments SET status='succeeded',updated_at=NOW() WHERE id=$1 RETURNING *`, [payment.id]);
+      return updated.rows[0];
     });
-
-    return {
-      orderId,
-      status: "success",
-      processor,
-    };
   }
 
   /**
@@ -453,60 +436,15 @@ class PaymentService extends BaseService {
    * Internal: Handle Paystack webhook
    */
   async _handlePaystackWebhook(event, data) {
-    if (event === "charge.success") {
-      const reference = data.reference;
-
-      await withTransaction(pool, async (client) => {
-        await client.query(
-          `UPDATE payments
-           SET status = $1, updated_at = NOW()
-           WHERE stripe_payment_id = $2`,
-          ["succeeded", reference]
-        );
-
-        const payment = await client.query(
-          "SELECT order_id FROM payments WHERE stripe_payment_id = $1",
-          [reference]
-        );
-
-        if (payment.rows.length > 0) {
-          await processSuccessfulOrderPayment(client, payment.rows[0].order_id);
-        }
-      });
-    } else if (event === "charge.failed") {
-      const reference = data.reference;
-
-      await this.repository.updatePaymentStatus(reference, "failed");
-    }
+    if (event === 'charge.success') await this._settleVerifiedPayment(data.reference, 'paystack', Number(data.amount), data.currency);
+    else if (event === 'charge.failed') await this.repository.updatePaymentStatus(data.reference, 'failed');
   }
 
-  /**
-   * Internal: Handle Stripe webhook
-   */
   async _handleStripeWebhook(event, data) {
-    if (event === "checkout.session.completed") {
-      const session = data.object;
-
-      await withTransaction(pool, async (client) => {
-        const paymentResult = await client.query(
-          `UPDATE payments
-           SET status = $1, updated_at = NOW()
-           WHERE stripe_payment_id = $2
-           RETURNING order_id`,
-          ["succeeded", session.id]
-        );
-
-        const orderId =
-          paymentResult.rows[0]?.order_id || session.metadata?.order_id;
-        if (orderId) {
-          await processSuccessfulOrderPayment(client, orderId);
-        }
-      });
-    } else if (event === "payment_intent.payment_failed") {
-      const intent = data.object;
-
-      await this.repository.updatePaymentStatus(intent.id, "failed");
-    }
+    const intent = data.object;
+    if (event === 'payment_intent.succeeded') await this._settleVerifiedPayment(intent.id, 'stripe', Number(intent.amount_received), intent.currency);
+    else if (event === 'payment_intent.payment_failed') await this.repository.updatePaymentStatus(intent.id, 'failed');
+    // Checkout sessions are not used by this PaymentIntent flow; never trust metadata alone.
   }
 
   /**

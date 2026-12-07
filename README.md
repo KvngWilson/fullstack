@@ -24,22 +24,26 @@ Enterprise e-commerce platform with a React frontend, Node/Express backend, Post
 
 - `client`
 - `server`
-- `server-replica`
 - `worker`
 - `postgres`
 - `rabbitmq`
 - `redis`
-- `mailhog`
+- `postfix` and `dovecot` (MailHog is in the isolated development stack)
 - `gateway`
 
 ## Local development
 
 ```bash
-docker compose up -d postgres redis rabbitmq mailhog
+docker compose -f server/docker-compose.yml up -d postgres redis rabbitmq mailhog
 
 cd server
-npm install
+# Configure server environment to match isolated Compose values.
+# Host defaults: DB_PORT=54322, REDIS_PORT=63799, EMAIL_HOST=localhost, EMAIL_PORT=1025.
+# Set DB_NAME, DB_USER, DB_PASSWORD, REDIS_PASSWORD and other app settings accordingly.
+npm ci
+npm run migrate:initial # fresh database only
 npm run migrate
+npm run personas:seed
 npm run dev
 ```
 
@@ -47,7 +51,7 @@ In a second terminal:
 
 ```bash
 cd client
-npm install
+npm ci
 npm run dev
 ```
 
@@ -58,6 +62,18 @@ docker compose up --build
 ```
 
 The backend expects PostgreSQL, Redis, RabbitMQ, and MailHog for a representative local environment.
+
+To prepare deterministic browser/demo accounts after the database is ready:
+
+```bash
+cd server
+npm run personas:seed
+
+# optional: with the API running, capture authenticated cookie/session files
+npm run personas:login:all
+```
+
+Persona manifests and authenticated session artifacts are written to `server/.persona-sessions/` for local use only.
 
 ## Key URLs
 
@@ -72,12 +88,14 @@ The backend expects PostgreSQL, Redis, RabbitMQ, and MailHog for a representativ
 
 ## Docs
 
-- [Backend Architecture](/home/wilson/Desktop/fullstack/docs/BACKEND_ARCHITECTURE.md)
-- [Feature Integration Guide](/home/wilson/Desktop/fullstack/docs/FEATURE_INTEGRATION_GUIDE.md)
-- [Implementation Summary](/home/wilson/Desktop/fullstack/docs/IMPLEMENTATION_SUMMARY.md)
-- [WebSocket Architecture](/home/wilson/Desktop/fullstack/docs/WEBSOCKET_ARCHITECTURE.md)
-- [Schema](/home/wilson/Desktop/fullstack/docs/SCHEMA.md)
-- [API Endpoints](/home/wilson/Desktop/fullstack/docs/endpoints.md)
+- [Backend Architecture](docs/BACKEND_ARCHITECTURE.md)
+- [Development and integration](docs/DEVELOPMENT.md)
+- [Compose topology](docs/COMPOSE.md)
+- [CI/CD](docs/CI-CD.md)
+- [TLS provisioning](docs/TLS-STATE.md)
+- [WebSocket Architecture](docs/WEBSOCKET_ARCHITECTURE.md)
+- [Schema](docs/SCHEMA.md)
+- [API Endpoints](docs/endpoints.md)
 
 ## Notes
 

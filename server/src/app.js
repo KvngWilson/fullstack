@@ -14,9 +14,10 @@ const {
   lastModifiedSupport,
 } = require("../api/middleware/cache-headers");
 const { payment } = require("../api/controllers/v1/payments");
-const { handleStripeWebhook } = payment;
+const { handleStripeWebhook, handleWebhook } = payment;
 const { applySessionMiddleware } = require("../config/session");
 const { getSecurityMiddleware, getCorsOptions } = require("../config/security");
+const { requestLoggerMiddleware } = require("../shared/utils/logger");
 const {
   correlationIdMiddleware,
   requestTimingMiddleware,
@@ -31,7 +32,6 @@ const {
   readinessCheck,
   livenessCheck,
 } = require("../api/controllers/health");
-const { registerDomainSubscribers } = require("../domain/subscribers");
 const { createAdminApp } = require("./admin-app");
 
 const adminRoutes = require("../api/routes/v1/admin");
@@ -53,6 +53,7 @@ function registerCoreMiddleware(app) {
   securityMiddleware.forEach((middleware) => app.use(middleware));
 
   app.use(cors(getCorsOptions()));
+  app.use(requestLoggerMiddleware);
   app.use(correlationIdMiddleware);
   app.use(requestTimingMiddleware);
   app.use(metricsMiddleware);
@@ -62,6 +63,7 @@ function registerCoreMiddleware(app) {
     express.raw({ type: "application/json" }),
     handleStripeWebhook,
   );
+  app.post("/api/v1/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }), handleWebhook);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());
@@ -97,6 +99,9 @@ function registerRoutes(app) {
 
   app.use(vhost("admin.localhost", adminApp));
   app.use(vhost("admin.*", adminApp));
+  // Multi-segment admin domains (e.g. admin.ashbourne.dev) — vhost * only
+  // matches a single label so multi-part TLDs need explicit entries or regex.
+  app.use(vhost(/^admin\..+/, adminApp));
 
   // Cache validation headers for API responses
   app.use("/api/v1", etagSupport);
@@ -104,7 +109,7 @@ function registerRoutes(app) {
 
   // CSRF protection middleware for all API state-changing requests
   // Disabled during tests to allow integration tests to run
-  if (process.env.NODE_ENV !== "test") {
+  if (process.env.NODE_ENV !== "test" || process.env.ENFORCE_TEST_CSRF === "true") {
     app.use("/api/v1", csrfProtection());
   }
 
@@ -132,7 +137,6 @@ function registerErrorHandlers(app) {
 function createApp() {
   const app = express();
 
-  registerDomainSubscribers();
   registerAppSettings(app);
   registerCoreMiddleware(app);
   applySessionMiddleware(app);

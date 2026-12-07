@@ -9,10 +9,11 @@
  * - Log all API interactions
  */
 
-const easyship = require("@api/easyship");
+const easyship = require("./easyshipClient");
 const logger = require("../../shared/utils/logger");
 const CircuitBreaker = require("../resilience/CircuitBreaker");
 const RateLimiter = require("../resilience/RateLimiter");
+const { withChildSpan } = require("../observability/tracing/tracingScope");
 
 class EasyshipGateway {
   constructor(defaultApiKey = null) {
@@ -29,10 +30,6 @@ class EasyshipGateway {
       successThreshold: Number(process.env.EASYSHIP_CIRCUIT_SUCCESS_THRESHOLD) || 2,
       timeout: Number(process.env.EASYSHIP_CIRCUIT_TIMEOUT_MS) || 60000,
     });
-
-    if (this.defaultApiKey) {
-      easyship.auth(this.defaultApiKey);
-    }
   }
 
   /**
@@ -51,11 +48,6 @@ class EasyshipGateway {
     const { destination, items, origin, vendorId, apiKey } = params;
 
     try {
-      // Support vendor-specific API keys
-      if (apiKey && apiKey !== this.defaultApiKey) {
-        easyship.auth(apiKey);
-      }
-
       const requestPayload = this._buildRateRequest({
         destination,
         items,
@@ -68,10 +60,21 @@ class EasyshipGateway {
         destination: destination.country_code,
       });
 
-      const response = await this.circuitBreaker.execute(async () => {
-        await this.rateLimiter.acquireToken();
-        return easyship.rates_request(requestPayload);
-      });
+      const response = await withChildSpan(
+        "external.easyship.rates_request",
+        {
+          tags: {
+            "external.system": "easyship",
+            "external.operation": "rates_request",
+            "vendor.id": vendorId || "unknown",
+          },
+        },
+        () =>
+          this.circuitBreaker.execute(async () => {
+            await this.rateLimiter.acquireToken();
+            return easyship.rates_request(requestPayload, apiKey || this.defaultApiKey);
+          }),
+      );
 
       const normalizedRates = this._normalizeRates(
         response.data?.rates || [],
@@ -92,11 +95,6 @@ class EasyshipGateway {
       });
 
       throw this._mapError(error);
-    } finally {
-      // Reset to default API key if it was overridden
-      if (apiKey && apiKey !== this.defaultApiKey && this.defaultApiKey) {
-        easyship.auth(this.defaultApiKey);
-      }
     }
   }
 
@@ -204,24 +202,34 @@ class EasyshipGateway {
   async healthCheck() {
     try {
       // Simple test: get rates with minimal valid payload
-      await this.circuitBreaker.execute(async () => {
-        await this.rateLimiter.acquireToken();
-        return easyship.rates_request({
-          destination_address: {
-            country_alpha2: "US",
-            city: "New York",
-            postal_code: "10001",
-            state: "NY",
+      await withChildSpan(
+        "external.easyship.health_check",
+        {
+          tags: {
+            "external.system": "easyship",
+            "external.operation": "health_check_rates",
           },
-          origin_address: {
-            country_alpha2: "US",
-            city: "San Francisco",
-            postal_code: "94102",
-            state: "CA",
-          },
-          parcels: [{ items: [] }],
-        });
-      });
+        },
+        () =>
+          this.circuitBreaker.execute(async () => {
+            await this.rateLimiter.acquireToken();
+            return easyship.rates_request({
+              destination_address: {
+                country_alpha2: "US",
+                city: "New York",
+                postal_code: "10001",
+                state: "NY",
+              },
+              origin_address: {
+                country_alpha2: "US",
+                city: "San Francisco",
+                postal_code: "94102",
+                state: "CA",
+              },
+              parcels: [{ items: [] }],
+            }, this.defaultApiKey);
+          }),
+      );
 
       return { healthy: true, gateway: "easyship" };
     } catch (error) {

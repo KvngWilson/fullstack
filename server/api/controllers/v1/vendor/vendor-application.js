@@ -4,6 +4,9 @@ const { successResponse, errorResponse } = require("../../../../shared/utils/res
 const { logger } = require("../../../../shared/utils/logger");
 const { pool } = require("../../../../config/db");
 
+const { publicOnboarding } = require("../../../../domain/vendor/policies/onboardingPayload");
+const { updateOnboarding } = require("../../../../application/vendor/updateOnboarding");
+
 /**
  * Vendor Application Controller
  * Handles HTTP requests for vendor registration and admin review
@@ -278,12 +281,17 @@ exports.getMyVendorProfile = async (req, res) => {
 
     const result = await pool.query(
       `SELECT 
-        v.*,
+        v.id, v.user_id, v.store_name, v.slug, v.description, v.status, v.onboarding_status, v.activated_at,
+        (v.payout_verified_at IS NOT NULL) AS payout_verified,
+        u.email,
+        vo.steps_completed,
+        vo.step_payloads,
         vo.onboarding_completed, vo.current_step,
         vo.profile_completed, vo.branding_completed, vo.payment_completed,
         vo.shipping_completed, vo.policies_completed, vo.first_product_added,
         vo.training_completed
       FROM vendors v
+      JOIN users u ON u.id = v.user_id
       LEFT JOIN vendor_onboarding vo ON vo.vendor_id = v.id
       WHERE v.user_id = $1 AND v.deleted_at IS NULL`,
       [userId]
@@ -297,7 +305,7 @@ exports.getMyVendorProfile = async (req, res) => {
     }
 
     return successResponse(res, {
-      data: result.rows[0],
+      data: publicOnboarding(result.rows[0]),
       message: "Vendor profile retrieved successfully",
     });
   } catch (error) {
@@ -314,13 +322,24 @@ exports.getMyVendorProfile = async (req, res) => {
 };
 
 /**
+ * PATCH /api/v1/vendors/me/onboarding
+ * Persist vendor onboarding progress
+ */
+exports.updateMyVendorOnboarding = async (req, res, next) => {
+  try {
+    const outcome = await updateOnboarding(pool, req.user.id, req.body);
+    return outcome.status >= 400 ? errorResponse(res, outcome) : successResponse(res, outcome);
+  } catch (error) { next(error); }
+};
+
+/**
  * PATCH /api/v1/vendors/me
  * Update vendor profile (Vendor only)
  */
 exports.updateMyVendorProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { storeName, description, status } = req.body;
+    const { storeName, description } = req.body;
 
     // Get current vendor
     const vendorResult = await pool.query(
@@ -354,12 +373,6 @@ exports.updateMyVendorProfile = async (req, res) => {
       values.push(description);
     }
 
-    if (status !== undefined && ["active", "inactive"].includes(status)) {
-      paramCount++;
-      updates.push(`status = $${paramCount}`);
-      values.push(status);
-    }
-
     if (updates.length === 0) {
       return errorResponse(res, {
         message: "No valid fields to update",
@@ -371,7 +384,7 @@ exports.updateMyVendorProfile = async (req, res) => {
     values.push(vendorId);
 
     const result = await pool.query(
-      `UPDATE vendors SET ${updates.join(", ")} WHERE id = $${paramCount + 1} RETURNING *`,
+      `UPDATE vendors SET ${updates.join(", ")} WHERE id = $${paramCount + 1} RETURNING id, store_name, description, status, onboarding_status`,
       values
     );
 

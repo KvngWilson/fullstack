@@ -18,7 +18,8 @@ async function verifyToken(token, { throwOnError = false } = {}) {
     if (!secret) throw new Error('Missing JWT_SECRET');
 
     // Verify JWT signature and expiration
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] });
+    if (decoded.type === "refresh" || !decoded.id) throw new Error("Invalid access token");
 
     // Check if token is blacklisted (logout)
     const isBlacklisted = await tokenManager.isTokenBlacklisted(token);

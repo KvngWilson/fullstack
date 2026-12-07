@@ -1,19 +1,19 @@
 import { profileApi } from "@/api/endpoints/profile";
 
+// Compatibility facade: transport behavior lives in the endpoint module.
 export const profileService = {
-  getProfile: () => profileApi.getProfile(),
-  updateProfile: (data) => profileApi.updateProfile(data),
-  changePassword: (payload) => profileApi.changePassword(payload),
-  deleteAccount: (payload) => profileApi.deleteAccount(payload),
-  getAddresses: () => profileApi.getAddresses(),
-  addAddress: (payload) => profileApi.addAddress(payload),
-  updateAddress: (addressId, payload) =>
-    profileApi.updateAddress(addressId, payload),
-  deleteAddress: (addressId) => profileApi.deleteAddress(addressId),
-  getSavedCards: () => profileApi.getSavedCards(),
-  addSavedCard: (payload) => profileApi.addSavedCard(payload),
-  setPrimaryCard: (cardId) => profileApi.setPrimaryCard(cardId),
-  deleteSavedCard: (cardId) => profileApi.deleteSavedCard(cardId),
+  getProfile: profileApi.getProfile,
+  updateProfile: profileApi.updateProfile,
+  changePassword: profileApi.changePassword,
+  deleteAccount: profileApi.deleteAccount,
+  getAddresses: profileApi.getAddresses,
+  addAddress: profileApi.addAddress,
+  updateAddress: profileApi.updateAddress,
+  deleteAddress: profileApi.deleteAddress,
+  getSavedCards: profileApi.getSavedCards,
+  addSavedCard: profileApi.addSavedCard,
+  setPrimaryCard: profileApi.setPrimaryCard,
+  deleteSavedCard: profileApi.deleteSavedCard,
 };
 
 export default profileService;
