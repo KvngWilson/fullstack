@@ -23,3 +23,5 @@ __tests__
 .cache
 .parcel-cache
 docs/
+nginx/ssl/
+nginx/certbot/

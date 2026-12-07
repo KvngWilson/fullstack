@@ -1,6 +1,6 @@
 services:
   test-db:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: fullstack_test_db
     environment:
       POSTGRES_DB: fullstack_test
@@ -117,6 +117,7 @@ services:
       - ./uploads:/app/uploads
       - ./src:/app/src
       - ./api:/app/api
+      - ./application:/app/application
       - ./core:/app/core
       - ./config:/app/config
       - ./policies:/app/policies
@@ -139,7 +140,7 @@ services:
           "--quiet",
           "--tries=1",
           "--spider",
-          "http://ashbourne.dev/health/live",
+          "http://localhost:5000/health/live",
         ]
       interval: 30s
       timeout: 5s
@@ -189,6 +190,7 @@ services:
       - ./uploads:/app/uploads
       - ./src:/app/src
       - ./api:/app/api
+      - ./application:/app/application
       - ./core:/app/core
       - ./config:/app/config
       - ./policies:/app/policies

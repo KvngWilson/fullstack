@@ -98,11 +98,6 @@ jobs:
       - name: Install server dependencies
         run: npm ci
 
-      - name: Prepare test database
-        run: |
-          chmod +x scripts/setup-test-db.sh
-          ./scripts/setup-test-db.sh
-
       - name: Run backend coverage suite
         run: npm run test:coverage -- --runInBand
 

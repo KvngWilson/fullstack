@@ -1,25 +1,12 @@
-# Telemetry and Monitoring Assets
+# Telemetry and monitoring
 
-This folder is the canonical home for environment-level observability assets.
+Prometheus, Grafana and Redis Exporter are configured in the root [Compose stack](../docker-compose.yml), not a separate monitoring Compose file. Start the root stack after [TLS provisioning](../docs/TLS-STATE.md) and application setup. Local endpoints (verify actual port mappings): Prometheus 19091, Grafana 3300, Redis Exporter 19121. Keep these endpoints private and replace development credentials before deployment.
 
-## Terminology
+- [Prometheus configuration](monitoring/prometheus.yml)
+- [Alert rules](monitoring/rules.yml)
+- [Grafana provisioning](monitoring/grafana/)
+- [Runtime instrumentation](../server/infrastructure/observability/)
 
-- **Observability** = the full operational picture across traces, metrics, logs, and dashboards.
-- **Telemetry** = the deployable assets and guides used to run that operational stack.
-- **Monitoring** = the Prometheus/Grafana configuration inside this telemetry area.
+The retired `deploy-monitoring.sh` referenced Kubernetes monitoring manifests absent from this archive. Kubernetes monitoring needs a separate validated implementation; recover historical commands from Git if needed.
 
-## Layout
-
-- [MONITORING.md](/home/wilson/Desktop/fullstack/telemetry/MONITORING.md)
-  - operational guide for the monitoring stack and active tracing context
-- [docker-compose.monitoring.yml](/home/wilson/Desktop/fullstack/telemetry/docker-compose.monitoring.yml)
-  - local monitoring stack bootstrap
-- [deploy-monitoring.sh](/home/wilson/Desktop/fullstack/telemetry/deploy-monitoring.sh)
-  - deployment helper for the monitoring stack
-- [monitoring/](/home/wilson/Desktop/fullstack/telemetry/monitoring)
-  - Prometheus config, alert rules, Grafana provisioning, and monitoring config index
-
-## Scope
-
-Use [server/infrastructure/observability/](/home/wilson/Desktop/fullstack/server/infrastructure/observability) for application-level tracing and metrics primitives.
-Use [telemetry/](/home/wilson/Desktop/fullstack/telemetry) for Prometheus/Grafana and deployment-oriented monitoring assets.
+Use the configured Prometheus targets and rules to investigate errors and latency; use Grafana for visualization and application logs/request correlation for tracing. Do not expose monitoring ports publicly. Previous detailed examples and historical notes are available in Git history.

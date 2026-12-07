@@ -1,13 +1,12 @@
 import { paymentsApi } from "@/api/endpoints/payments";
 
+// Compatibility facade: transport behavior lives in the endpoint module.
 export const paymentsService = {
-  createPayment: (payload) => paymentsApi.createPayment(payload),
-  listPayments: (params) => paymentsApi.listPayments(params),
-  verifyPaymentStatus: (reference) =>
-    paymentsApi.verifyPaymentStatus(reference),
-  getPaymentById: (paymentId) => paymentsApi.getPaymentById(paymentId),
-  getLatestPaymentForOrder: (orderId) =>
-    paymentsApi.getLatestPaymentForOrder(orderId),
+  createPayment: paymentsApi.createPayment,
+  listPayments: paymentsApi.listPayments,
+  verifyPaymentStatus: paymentsApi.verifyPaymentStatus,
+  getPaymentById: paymentsApi.getPaymentById,
+  getLatestPaymentForOrder: paymentsApi.getLatestPaymentForOrder,
 };
 
 export default paymentsService;

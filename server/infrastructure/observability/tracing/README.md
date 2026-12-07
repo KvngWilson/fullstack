@@ -4,9 +4,9 @@ This folder contains the active request-tracing primitives used by the platform.
 
 ## How this fits the layout
 
-- [server/infrastructure/observability/](/home/wilson/Desktop/fullstack/server/infrastructure/observability) is the runtime observability root.
-- This [tracing/](/home/wilson/Desktop/fullstack/server/infrastructure/observability/tracing) folder is specifically for trace context and middleware.
-- Prometheus/Grafana assets live separately under [telemetry/](/home/wilson/Desktop/fullstack/telemetry).
+- [server/infrastructure/observability/](..) is the runtime observability root.
+- This [tracing/](.) folder is specifically for trace context and middleware.
+- Prometheus/Grafana assets live separately under [telemetry/](../../../../telemetry).
 
 ## Current status
 

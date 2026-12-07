@@ -66,4 +66,4 @@ Current database structure is centered on PostgreSQL with Redis-backed session/c
 
 - The app uses Redis for sessions, CSRF token storage, token blacklisting, cache entries, and websocket adapter state.
 - The current websocket layer does not add new database entities beyond `websocket_sessions`.
-- Database changes should follow the existing migration numbering under [server/infrastructure/database/migrations/](/home/wilson/Desktop/fullstack/server/infrastructure/database/migrations).
+- Database changes should follow the existing migration numbering under [server/infrastructure/database/migrations/](../server/infrastructure/database/migrations).

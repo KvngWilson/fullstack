@@ -10,14 +10,14 @@ The websocket layer provides browser-facing, low-latency push updates for:
 
 ## Core components
 
-- [server/infrastructure/websocket/WebSocketManager.js](/home/wilson/Desktop/fullstack/server/infrastructure/websocket/WebSocketManager.js)
-- [server/src/setup.js](/home/wilson/Desktop/fullstack/server/src/setup.js)
-- [server/domain/ordering/services/OrderService.js](/home/wilson/Desktop/fullstack/server/domain/ordering/services/OrderService.js)
-- [server/domain/ordering/events/OrderStatusChanged.js](/home/wilson/Desktop/fullstack/server/domain/ordering/events/OrderStatusChanged.js)
-- [server/domain/subscribers/OrderStatusChangedSubscriber.js](/home/wilson/Desktop/fullstack/server/domain/subscribers/OrderStatusChangedSubscriber.js)
-- [nginx/proxy.conf](/home/wilson/Desktop/fullstack/nginx/proxy.conf)
-- [client/src/app/providers/WebSocketProvider.jsx](/home/wilson/Desktop/fullstack/client/src/app/providers/WebSocketProvider.jsx)
-- [client/src/features/orders/hooks/useOrderRealtime.js](/home/wilson/Desktop/fullstack/client/src/features/orders/hooks/useOrderRealtime.js)
+- [server/infrastructure/websocket/WebSocketManager.js](../server/infrastructure/websocket/WebSocketManager.js)
+- [server/src/setup.js](../server/src/setup.js)
+- [server/domain/ordering/services/OrderService.js](../server/domain/ordering/services/OrderService.js)
+- [server/domain/ordering/events/OrderStatusChanged.js](../server/domain/ordering/events/OrderStatusChanged.js)
+- [server/domain/subscribers/OrderStatusChangedSubscriber.js](../server/domain/subscribers/OrderStatusChangedSubscriber.js)
+- [nginx/proxy.conf](../nginx/proxy.conf)
+- [client/src/app/providers/WebSocketProvider.jsx](../client/src/app/providers/WebSocketProvider.jsx)
+- [client/src/features/orders/hooks/useOrderRealtime.js](../client/src/features/orders/hooks/useOrderRealtime.js)
 
 ## End-to-end flow
 
@@ -34,8 +34,8 @@ Browser
 
 ## Server boot flow
 
-1. [src/index.js](/home/wilson/Desktop/fullstack/server/src/index.js) creates the app.
-2. [src/setup.js](/home/wilson/Desktop/fullstack/server/src/setup.js) bootstraps Redis, queues, and the event bus.
+1. [src/index.js](../server/src/index.js) creates the app.
+2. [src/setup.js](../server/src/setup.js) bootstraps Redis, queues, and the event bus.
 3. The HTTP server is created and Socket.IO is attached.
 4. `registerDomainSubscribers({ websocketManager })` wires the order event subscriber.
 5. The server starts listening and exposes `/socket.io/`.
@@ -45,16 +45,16 @@ Browser
 1. The client connects with `withCredentials: true`.
 2. The websocket middleware reads:
    - `token` / `access_token` cookie for authenticated users
-   - `guestId` for anonymous users
+   - anonymous/guest connections are rejected
 3. Authenticated sockets join `user:{id}`.
-4. Clients can subscribe to `order:{id}` and `admin:dashboard`.
+4. Order subscriptions require verified order ownership or authorized administrative access; admin dashboard subscriptions require administrative permissions.
 5. Connections are written to `websocket_sessions` when a real user is present.
 
 ## Order update flow
 
-1. [OrderService.js](/home/wilson/Desktop/fullstack/server/domain/ordering/services/OrderService.js) updates the order status.
+1. [OrderService.js](../server/domain/ordering/services/OrderService.js) updates the order status.
 2. It publishes `ordering.order.status.changed` through the domain event bus.
-3. [OrderStatusChangedSubscriber.js](/home/wilson/Desktop/fullstack/server/domain/subscribers/OrderStatusChangedSubscriber.js) handles the event.
+3. [OrderStatusChangedSubscriber.js](../server/domain/subscribers/OrderStatusChangedSubscriber.js) handles the event.
 4. The subscriber:
    - emits `order:status-updated` to the order room
    - emits `order:status-updated` to the user room
@@ -69,9 +69,9 @@ Browser
 
 ## Client wiring
 
-- [AppProviders.jsx](/home/wilson/Desktop/fullstack/client/src/app/providers/AppProviders.jsx) mounts the websocket provider globally.
-- [WebSocketProvider.jsx](/home/wilson/Desktop/fullstack/client/src/app/providers/WebSocketProvider.jsx) manages the socket lifecycle, admin notifications, and room subscriptions.
-- [useOrderRealtime.js](/home/wilson/Desktop/fullstack/client/src/features/orders/hooks/useOrderRealtime.js) lets order pages subscribe to live updates and refresh data.
+- [AppProviders.jsx](../client/src/app/providers/AppProviders.jsx) mounts the websocket provider globally.
+- [WebSocketProvider.jsx](../client/src/app/providers/WebSocketProvider.jsx) manages the socket lifecycle, admin notifications, and room subscriptions.
+- [useOrderRealtime.js](../client/src/features/orders/hooks/useOrderRealtime.js) lets order pages subscribe to live updates and refresh data.
 
 ## Scaling and persistence
 

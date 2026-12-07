@@ -1,11 +1,12 @@
 import { wishlistApi } from "@/api/endpoints/wishlist";
 
+// Compatibility facade: transport behavior lives in the endpoint module.
 export const wishlistService = {
-  getWishlist: () => wishlistApi.getWishlist(),
-  addToWishlist: (productId) => wishlistApi.addToWishlist(productId),
-  removeFromWishlist: (productId) => wishlistApi.removeFromWishlist(productId),
-  checkInWishlist: (productId) => wishlistApi.checkInWishlist(productId),
-  clearWishlist: () => wishlistApi.clearWishlist(),
+  getWishlist: wishlistApi.getWishlist,
+  addToWishlist: wishlistApi.addToWishlist,
+  removeFromWishlist: wishlistApi.removeFromWishlist,
+  checkInWishlist: wishlistApi.checkInWishlist,
+  clearWishlist: wishlistApi.clearWishlist,
 };
 
 export default wishlistService;

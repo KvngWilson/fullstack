@@ -19,9 +19,6 @@ services:
       - "54322:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ../data/queries.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ../data/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
-      - ./data/migrations:/docker-entrypoint-initdb.d/03-migrations:ro
     healthcheck:
       test:
         [
@@ -139,6 +136,7 @@ services:
       - ./uploads:/app/uploads
       - ./src:/app/src
       - ./api:/app/api
+      - ./application:/app/application
       - ./core:/app/core
       - ./config:/app/config
       - ./policies:/app/policies
@@ -211,6 +209,7 @@ services:
       - ./uploads:/app/uploads
       - ./src:/app/src
       - ./api:/app/api
+      - ./application:/app/application
       - ./core:/app/core
       - ./config:/app/config
       - ./policies:/app/policies

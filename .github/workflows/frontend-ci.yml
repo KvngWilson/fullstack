@@ -1,19 +1,10 @@
-name: Frontend Performance
+name: Frontend and source gates
 
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, develop]
-    paths:
-      - "client/**"
-      - ".github/workflows/performance.yml"
-      - ".github/workflows/ci.yaml"
   push:
     branches: [main, develop]
-    paths:
-      - "client/**"
-      - ".github/workflows/performance.yml"
-      - ".github/workflows/ci.yaml"
 
 concurrency:
   group: performance-${{ github.workflow }}-${{ github.ref }}
@@ -23,6 +14,15 @@ permissions:
   contents: read
 
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bash scripts/verify-source.sh
+
   frontend-quality:
     name: Frontend quality and performance
     runs-on: ubuntu-latest
@@ -49,6 +49,9 @@ jobs:
 
       - name: Install client dependencies
         run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=critical
 
       - name: Lint client
         run: npm run lint

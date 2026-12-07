@@ -16,7 +16,7 @@ These manifests mirror the current Docker Compose topology closely enough to boo
 
 ## Why this shape
 
-The root [docker-compose.yml](/home/wilson/Desktop/fullstack/docker-compose.yml) and [nginx/proxy.conf](/home/wilson/Desktop/fullstack/nginx/proxy.conf) already expect service names like `server`, `server-replica`, `client`, `postgres`, `redis`, and `rabbitmq`. The temporary scaffold preserves those names so the existing gateway image can be reused without editing its upstream configuration.
+The root [docker-compose.yml](../../docker-compose.yml) and [nginx/proxy.conf](../../nginx/proxy.conf) already expect service names like `server`, `server-replica`, `client`, `postgres`, `redis`, and `rabbitmq`. The temporary scaffold preserves those names so the existing gateway image can be reused without editing its upstream configuration.
 
 ## Apply
 
@@ -26,7 +26,7 @@ kubectl apply -k infra/kubernetes/
 
 ## HTTPS overlay
 
-Use [infra/kubernetes/https/](/home/wilson/Desktop/fullstack/infra/kubernetes/https) for cert-manager and Let’s Encrypt support:
+Use [infra/kubernetes/https/](https) for cert-manager and Let’s Encrypt support:
 
 ```bash
 # Apply base first
@@ -51,3 +51,39 @@ kubectl apply -k infra/kubernetes/https
 - The mail stack is provisioned as an internal Postfix/Dovecot bootstrap and still needs real domains, TLS, and mailbox credentials before production use.
 - Upload storage is not shared across API replicas yet.
 - Database bootstrap and migration workflows still need to be wired for your target environment.
+
+## Additional deployment notes
+
+This repo includes Kubernetes manifests for the ecommerce platform under `infra/kubernetes/`.
+
+## What is deployed
+
+- client frontend
+- server API
+- Redis
+- RabbitMQ
+- PostgreSQL
+- gateway / ingress resources
+
+## Current usage
+
+- Local clusters can use `admin.localhost` and `localhost` routing.
+- Environment-specific URLs and certificates live in the manifest overlays.
+- Health endpoints come from the server runtime, not from these docs.
+
+## Useful commands
+
+```bash
+kubectl apply -k infra/kubernetes/
+kubectl apply -k infra/kubernetes/https
+kubectl get pods
+kubectl logs -f deployment/server
+kubectl rollout restart deployment/server
+```
+
+## Notes
+
+- Keep this guide aligned with the manifests, not with past project names.
+- Prefer environment variables and overlays for hostnames, origins, and TLS settings.
+- Replace placeholder values in [app-secrets.yaml](app-secrets.yaml) and [mail-tls.yaml](mail-tls.yaml) before deployment.
+- Apply [infra/kubernetes/](.) before [infra/kubernetes/https/](https).
