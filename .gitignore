@@ -68,7 +68,7 @@ browsers/
 .api/
 .docs/
 *.local
-scorecard,png
+scorecard.png
 nginx/ssl/
 
 # Terraform
@@ -105,3 +105,14 @@ nginx/mail/sasl/
 
 # Desloppify local state
 .desloppify/
+
+# Generated quality reports
+**/junit-results.xml
+**/lighthouse-results/
+**/cypress/screenshots/
+**/cypress/videos/
+/server/uploads/*
+!/server/uploads/.gitkeep
+
+# Local ACME account and certificate state
+/nginx/certbot/

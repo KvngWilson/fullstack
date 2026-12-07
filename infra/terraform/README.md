@@ -1,6 +1,6 @@
 # GKE Infrastructure Stack
 
-This Terraform stack is the canonical GKE provisioning entrypoint for the repository. It provisions a hardened GCP network and GKE cluster that can host the manifests in [infra/kubernetes/temp/](/home/wilson/Desktop/fullstack/infra/kubernetes/temp).
+This Terraform stack is the canonical GKE provisioning entrypoint for the repository. It provisions a hardened GCP network and GKE cluster that can host the manifests in [infra/kubernetes/](/home/wilson/Desktop/fullstack/infra/kubernetes/temp).
 
 ## What it creates
 
@@ -12,7 +12,7 @@ This Terraform stack is the canonical GKE provisioning entrypoint for the reposi
 - dedicated least-privilege node service account
 - maintenance window, release channel, secure boot, and integrity monitoring defaults
 
-Reusable building blocks remain under [modules/](/home/wilson/Desktop/fullstack/infra/terraform/modules), but the root stack is what the checked-in environment files target.
+Reusable building blocks remain under [modules/](modules), but the root stack is what the checked-in environment files target.
 
 ## Restricted-IAM deployments
 
@@ -44,15 +44,15 @@ cp terraform.tfvars.example terraform.tfvars
 
 Checked-in environment presets:
 
-- [environments/dev/terraform.tfvars](/home/wilson/Desktop/fullstack/infra/terraform/environments/dev/terraform.tfvars)
-- [environments/prod/terraform.tfvars](/home/wilson/Desktop/fullstack/infra/terraform/environments/prod/terraform.tfvars)
+- [environments/dev/terraform.tfvars](environments/dev/terraform.tfvars)
+- [environments/prod/terraform.tfvars](environments/prod/terraform.tfvars)
 
 2. Replace all placeholder values, especially:
 
 - `project_id`
 - `master_authorized_networks`
 - image registry references in the Kubernetes manifests
-- secret placeholders in [app-secrets.yaml](/home/wilson/Desktop/fullstack/infra/kubernetes/temp/app-secrets.yaml)
+- secret placeholders in [app-secrets.yaml](../kubernetes/app-secrets.yaml)
 
 3. Plan and apply:
 
@@ -91,3 +91,26 @@ Terraform creates:
 The apex A record points at the reserved gateway IP by default. If you also provide `dns_record_ipv4_addresses`, Terraform uses those addresses instead.
 
 Use the emitted `gateway_static_ip_address` and `dns_name_servers` outputs to validate routing and delegate the domain at your registrar.
+
+## Additional deployment notes
+
+This guide covers the GCP/Terraform deployment layer for the ecommerce platform.
+
+## Scope
+
+- GKE cluster provisioning
+- VPC, subnet, and NAT setup
+- Artifact Registry for images
+- ingress and load balancer resources
+- monitoring and alerting hooks
+
+## Current guidance
+
+- Keep project, region, and domain values environment-specific.
+- Build client and server images separately before deployment.
+- Align Terraform variables with the Kubernetes overlays in `infra/kubernetes/`.
+
+## Notes
+
+- Do not reuse old project names or sample domains in new environments.
+- Update this guide whenever the Terraform modules or cluster layout change.

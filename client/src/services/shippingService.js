@@ -1,10 +1,9 @@
 import { shippingApi } from "@/api/endpoints/shipping";
 
+// Compatibility facade: transport behavior lives in the endpoint module.
 export const shippingService = {
-  calculateShippingRates: (payload) =>
-    shippingApi.calculateShippingRates(payload),
-  getCheckoutShippingRates: (destination, items) =>
-    shippingApi.getCheckoutShippingRates(destination, items),
+  calculateShippingRates: shippingApi.calculateShippingRates,
+  getCheckoutShippingRates: shippingApi.getCheckoutShippingRates,
 };
 
 export default shippingService;

@@ -1,3 +1,5 @@
+> Secondary endpoint inventory. Verify all paths against the active v1 routes and [OpenAPI specification](../server/swagger.yml); this inventory may lag implementation.
+
 # API Endpoints
 
 This is the current endpoint surface exposed by the backend.

@@ -106,8 +106,8 @@ services:
       - "127.0.0.1:54322:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./nginx/ssl/db_ssl.pem:/var/lib/postgresql/server.crt:ro
-      - ./nginx/ssl/db_ssl-key.pem:/var/lib/postgresql/server.key:ro
+      - ${TLS_ASSETS_DIR:-./nginx/ssl}/db_ssl.pem:/var/lib/postgresql/server.crt:ro
+      - ${TLS_ASSETS_DIR:-./nginx/ssl}/db_ssl-key.pem:/var/lib/postgresql/server.key:ro
     command: >
       -c ssl=on
       -c ssl_cert_file=/var/lib/postgresql/server.crt
@@ -182,7 +182,7 @@ services:
       - "127.0.0.1:1995:995" # POP3S
     volumes:
       - ./nginx/mail/dovecot.conf:/etc/dovecot/dovecot.conf:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ${TLS_ASSETS_DIR:-./nginx/ssl}:/etc/nginx/ssl:ro
       - mail_data:/tmp/vhosts
       - postfix_auth_socket:/var/spool/postfix/private
     restart: unless-stopped
@@ -207,7 +207,7 @@ services:
       POSTFIX_smtp_tls_security_level: may
     volumes:
       - ./nginx/mail:/etc/postfix
-      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ${TLS_ASSETS_DIR:-./nginx/ssl}:/etc/nginx/ssl:ro
       - mail_data:/tmp/vhosts
       - postfix_auth_socket:/var/spool/postfix/private
     restart: unless-stopped
@@ -221,7 +221,7 @@ services:
     ports:
       - "19121:9121"
     environment:
-      - REDIS_ADDR=redis://:${REDIS_PASSWORD:-redis_dev_password_1234567890}@redis:6379
+      - REDIS_ADDR=redis://:${REDIS_PASSWORD:-redis_dev_password_1234567890abcdef}@redis:6379
     depends_on:
       redis:
         condition: service_healthy
@@ -275,8 +275,8 @@ services:
     labels:
       description: "Certbot for obtaining and renewing SSL certificates"
     volumes:
-      - ./nginx/certbot:/etc/letsencrypt
-      - ./nginx/certbot:/var/www/certbot
+      - ${ACME_STATE_DIR:-./nginx/certbot}:/etc/letsencrypt
+      - ${ACME_STATE_DIR:-./nginx/certbot}:/var/www/certbot
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do sleep 6h & wait $${!}; certbot renew; done;'"
     restart: unless-stopped
     networks:
@@ -367,9 +367,9 @@ services:
       retries: 3
       start_period: 20s
     volumes:
-      - ./nginx/ssl:/etc/nginx/ssl:ro
-      - ./nginx/certbot/:/var/www/certbot:ro
-      - ./nginx/certbot/:/etc/letsencrypt:ro
+      - ${TLS_ASSETS_DIR:-./nginx/ssl}:/etc/nginx/ssl:ro
+      - ${ACME_STATE_DIR:-./nginx/certbot}/:/var/www/certbot:ro
+      - ${ACME_STATE_DIR:-./nginx/certbot}/:/etc/letsencrypt:ro
 
   # React Frontend
   client:

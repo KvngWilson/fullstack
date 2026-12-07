@@ -31,4 +31,4 @@ npm run e2e:critical
 
 - Auth uses httpOnly cookies; tokens are not stored in localStorage.
 - WebSocket connections use credentials and `/socket.io/`.
-- The root [README](/home/wilson/Desktop/fullstack/README.md) has the full project overview and docs map.
+- The root [README](../README.md) has the full project overview and docs map.

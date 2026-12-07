@@ -29,6 +29,6 @@ This folder is the canonical home for runtime observability primitives used by t
 
 ### Related project areas
 
-- [telemetry/](/home/wilson/Desktop/fullstack/telemetry) holds environment-level telemetry assets such as Prometheus, Grafana, alert rules, and compose/deployment helpers.
-- [server/api/middleware/requestContext.js](/home/wilson/Desktop/fullstack/server/api/middleware/requestContext.js) activates request tracing.
-- [server/api/middleware/metrics.js](/home/wilson/Desktop/fullstack/server/api/middleware/metrics.js) activates metrics collection.
+- [telemetry/](../../../telemetry) holds environment-level telemetry assets such as Prometheus, Grafana, alert rules, and compose/deployment helpers.
+- [server/api/middleware/requestContext.js](../../api/middleware/requestContext.js) activates request tracing.
+- [server/api/middleware/metrics.js](../../api/middleware/metrics.js) activates metrics collection.
